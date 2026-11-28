@@ -45,7 +45,9 @@ az role definition create --role-definition @lakeview-vm-operator.json
 **6. Test the deny.** Wait about 15 minutes. Virtual machines > Create > `rg-lakeview-dev`, name `vm-dev-policy-test`, Ubuntu, size **Standard_D2as_v5**, password auth, no public inbound ports > Review + create. Validation fails with **RequestDisallowedByPolicy** and your message. 📸 Crop out the contact details on the review page. **Cancel; don't create it.**
 *Why:* RBAC decides who can act. Policy decides what anyone is allowed to build.
 
-**7. Write it up.** Update [`docs/rbac-matrix.md`](docs/rbac-matrix.md) and the README results. Keep Jordan and both resource groups for the PIM lab.
+**7. Test the custom role both ways (15 min, a few cents).** As admin, create `vm-dev-ops-test` in `rg-lakeview-dev` with an allowed size (if B1s and B2s are unavailable, add `Standard_B2ats_v2` to the policy first). Assign **Lakeview VM Operator** to Jordan on `rg-lakeview-dev`, Active. As Jordan: **Restart** succeeds 📸, **Delete** fails with AuthorizationFailed on `virtualMachines/delete` 📸. Then delete the VM and its disk, NIC and IP, and remove Jordan's assignment.
+
+**8. Write it up.** Update [`docs/rbac-matrix.md`](docs/rbac-matrix.md) and the README results. Keep Jordan and both resource groups for the PIM lab.
 
 ## Interview talking points
 
