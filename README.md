@@ -45,6 +45,27 @@ Full access design: [RBAC matrix](docs/rbac-matrix.md).
 
 ---
 
+## Prerequisites
+
+| Need | Details |
+| --- | --- |
+| Azure subscription | With **Owner** or **User Access Administrator** so you can assign roles |
+| Test user | Jordan Lee, a normal Entra user with no Azure roles |
+| Resource groups | `rg-lakeview-dev` and `rg-lakeview-prod` |
+| Region | One where your VM sizes are offered. North Central US needed `Standard_B2ats_v2` |
+| Note | If PIM is active in the tenant, set new assignments to **Active** and **Permanent** on purpose, since the portal defaults to Eligible |
+
+## Naming conventions
+
+| Item | Pattern | Example |
+| --- | --- | --- |
+| Resource groups | `rg-<company>-<environment>` | `rg-lakeview-prod` |
+| Custom roles | `<Company> <Job>` | `Lakeview VM Operator` |
+| Policy assignments | `<Rule> - <environment>` | `Allowed VM sizes - dev` |
+| Tags | `environment` on every resource group | `environment: dev` |
+
+---
+
 ## How it works
 
 ### 1. Give Jordan the smallest role at the smallest scope
@@ -67,6 +88,20 @@ Adding a tag is the safest possible write. Azure refused it: **AuthorizationFail
 ### 4. Write a custom role for on call staff
 Built in Virtual Machine Contributor can also create and delete VMs. **Lakeview VM Operator** has only 7 actions: read the VM and its status, start, restart, power off and deallocate. No write, no delete.
 
+The heart of [`roles/lakeview-vm-operator.json`](roles/lakeview-vm-operator.json): it can start, stop and restart, but has no `write` or `delete` action.
+
+```json
+"Actions": [
+  "Microsoft.Compute/virtualMachines/read",
+  "Microsoft.Compute/virtualMachines/instanceView/read",
+  "Microsoft.Compute/virtualMachines/start/action",
+  "Microsoft.Compute/virtualMachines/restart/action",
+  "Microsoft.Compute/virtualMachines/powerOff/action",
+  "Microsoft.Compute/virtualMachines/deallocate/action",
+  "Microsoft.Resources/subscriptions/resourceGroups/read"
+]
+```
+
 <img src="screenshots/03-custom-role-created.png" width="850" alt="Lakeview VM Operator listed as a custom role">
 
 <img src="screenshots/03b-custom-role-permissions.png" width="850" alt="Custom role permissions: read and power operations only">
@@ -88,6 +123,16 @@ Assigned **Allowed virtual machine size SKUs** to `rg-lakeview-dev` with a custo
 ### 7. Keep the guardrail current
 B1s and B2s were retiring and unavailable in the region, so the policy was blocking every VM. I added the newer `Standard_B2ats_v2` and updated the message.
 
+[`policy/allowed-vm-sizes.parameters.json`](policy/allowed-vm-sizes.parameters.json):
+
+```json
+{
+  "listOfAllowedSKUs": {
+    "value": ["Standard_B1s", "Standard_B2s", "Standard_B2ats_v2"]
+  }
+}
+```
+
 <img src="screenshots/04b-policy-updated-sizes.png" width="850" alt="Policy parameters updated with Standard_B2ats_v2">
 
 ---
@@ -107,6 +152,18 @@ B1s and B2s were retiring and unavailable in the region, so the policy was block
 
 ---
 
+## Verification checklist
+
+- [x] Jordan has Reader on `rg-lakeview-prod` only, Active and permanent
+- [x] Jordan can see prod but a tag write fails with AuthorizationFailed
+- [x] Custom role `Lakeview VM Operator` created with 7 actions
+- [x] Custom role tested both ways: restart allowed, delete denied
+- [x] Allowed VM sizes policy assigned to `rg-lakeview-dev`
+- [x] A disallowed size is refused with RequestDisallowedByPolicy, even for an Owner
+- [x] Policy parameters kept current with sizes the Region offers
+
+---
+
 ## Troubleshooting and lessons learned
 
 - **Check the assignment type every time.** With PIM available, the portal made the Reader assignment *Eligible, time bound* by default. Jordan saw "Don't have a subscription?" until it was changed to *Active, permanent*. Read only roles can be standing access; roles that change things should be eligible ([Lab 9](https://github.com/jasonroland-tech/entra-pim-access-reviews-lab)).
@@ -116,6 +173,15 @@ B1s and B2s were retiring and unavailable in the region, so the policy was block
 - **New policies take time.** The assignment took several minutes before it denied requests.
 
 ---
+
+## Cleanup
+
+Keep both resource groups for [Lab 9](https://github.com/jasonroland-tech/entra-pim-access-reviews-lab). Remove the rest:
+
+1. Delete any test VMs (VMs cost money even when idle, unless deallocated).
+2. Remove Jordan's custom role assignment, then delete `Lakeview VM Operator` (a role can't be deleted while assigned).
+3. Remove the policy assignment if you're done testing.
+4. When the series is over: `az group delete --name rg-lakeview-dev` and the same for prod.
 
 ## What I'd do in production
 
